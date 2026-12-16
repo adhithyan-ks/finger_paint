@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Finger Paint Studio</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; font-family: Arial, sans-serif;
+      color: #f7f7fb; background: linear-gradient(135deg, #101426, #202b46);
+      display: flex; justify-content: center; padding: 28px 16px;
+    }
+    .app { width: min(1100px, 100%); }
+    header { text-align: center; margin-bottom: 20px; }
+    h1 { margin: 0 0 8px; font-size: clamp(28px, 5vw, 42px); }
+    header p { margin: 0; color: #c4cbe0; }
+    .panel {
+      background: #151d32; border: 1px solid #34405e; border-radius: 18px;
+      padding: 16px; box-shadow: 0 16px 40px #0005;
+    }
+    .screen {
+      overflow: hidden; border-radius: 12px; background: #05070d;
+      aspect-ratio: 16 / 9; display: grid; place-items: center;
+    }
+    #camera { width: 100%; height: 100%; object-fit: contain; }
+    .toolbar {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+      margin-top: 16px;
+    }
+    .colors { display: flex; gap: 9px; align-items: center; }
+    .swatch {
+      width: 30px; height: 30px; border-radius: 50%; border: 2px solid white;
+      cursor: pointer; padding: 0;
+    }
+    label { color: #d7dcef; font-size: 14px; }
+    input[type=range] { accent-color: #8b9cff; width: 130px; }
+    button {
+      border: 0; border-radius: 9px; padding: 10px 16px; cursor: pointer;
+      color: white; background: #596be8; font-weight: 700;
+    }
+    button:hover { filter: brightness(1.12); }
+    #clear { background: #d34c68; }
+    .hint {
+      margin-top: 14px; padding: 12px 14px; border-radius: 10px;
+      background: #202b46; color: #d5dcf1; line-height: 1.5; font-size: 14px;
+    }
+    .hint strong { color: white; }
+    @media (max-width: 560px) {
+      .toolbar { justify-content: center; }
+      .screen { aspect-ratio: 4 / 3; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header>
+      <h1>🎨 Finger Paint Studio</h1>
+      <p>Turn your index finger into a paintbrush!</p>
+    </header>
+
+    <section class="panel">
+      <div class="screen">
+        <img id="camera" src="{{ url_for('video_feed') }}" alt="Live webcam with finger painting">
+      </div>
+
+      <div class="toolbar">
+        <div class="colors" aria-label="Choose paint color">
+          <button class="swatch" style="background:#ff3b6b" data-color="#ff3b6b" title="Pink"></button>
+          <button class="swatch" style="background:#31d6a2" data-color="#31d6a2" title="Green"></button>
+          <button class="swatch" style="background:#438cff" data-color="#438cff" title="Blue"></button>
+          <button class="swatch" style="background:#ffd43b" data-color="#ffd43b" title="Yellow"></button>
+          <button class="swatch" style="background:#ffffff" data-color="#ffffff" title="White"></button>
+          <button class="swatch" style="background:#b46bff" data-color="#b46bff" title="Purple"></button>
+        </div>
+
+        <label for="brush">Brush size</label>
+        <input id="brush" type="range" min="2" max="30" value="8">
+        <button id="clear">Clear canvas</button>
+      </div>
+
+      <div class="hint">
+        <strong>How to play:</strong> Allow webcam access. Hold up your <strong>index finger</strong>
+        and fold your middle finger to paint. Lower your index finger or raise your middle finger
+        to stop painting. Choose a color and brush size above.
+      </div>
+    </section>
+  </main>
+
+  <script>
+    async function postData(url, data) {
+      const response = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data)
+      });
+      if (!response.ok) throw new Error("Request failed");
+      return response.json();
+    }
+
+    document.querySelectorAll(".swatch").forEach(button => {
+      button.addEventListener("click", () => {
+        postData("/set_color", { color: button.dataset.color }).catch(console.error);
+      });
+    });
+
+    document.getElementById("brush").addEventListener("input", event => {
+      postData("/set_brush", { size: Number(event.target.value) }).catch(console.error);
+    });
+
+    document.getElementById("clear").addEventListener("click", () => {
+      postData("/clear", {}).catch(console.error);
+    });
+  </script>
+</body>
+</html>
