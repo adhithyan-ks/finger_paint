@@ -1,116 +1,374 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Finger Paint Studio</title>
-  <style>
-    * { box-sizing: border-box; }
-    body {
-      margin: 0; min-height: 100vh; font-family: Arial, sans-serif;
-      color: #f7f7fb; background: linear-gradient(135deg, #101426, #202b46);
-      display: flex; justify-content: center; padding: 28px 16px;
-    }
-    .app { width: min(1100px, 100%); }
-    header { text-align: center; margin-bottom: 20px; }
-    h1 { margin: 0 0 8px; font-size: clamp(28px, 5vw, 42px); }
-    header p { margin: 0; color: #c4cbe0; }
-    .panel {
-      background: #151d32; border: 1px solid #34405e; border-radius: 18px;
-      padding: 16px; box-shadow: 0 16px 40px #0005;
-    }
-    .screen {
-      overflow: hidden; border-radius: 12px; background: #05070d;
-      aspect-ratio: 16 / 9; display: grid; place-items: center;
-    }
-    #camera { width: 100%; height: 100%; object-fit: contain; }
-    .toolbar {
-      display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
-      margin-top: 16px;
-    }
-    .colors { display: flex; gap: 9px; align-items: center; }
-    .swatch {
-      width: 30px; height: 30px; border-radius: 50%; border: 2px solid white;
-      cursor: pointer; padding: 0;
-    }
-    label { color: #d7dcef; font-size: 14px; }
-    input[type=range] { accent-color: #8b9cff; width: 130px; }
-    button {
-      border: 0; border-radius: 9px; padding: 10px 16px; cursor: pointer;
-      color: white; background: #596be8; font-weight: 700;
-    }
-    button:hover { filter: brightness(1.12); }
-    #clear { background: #d34c68; }
-    .hint {
-      margin-top: 14px; padding: 12px 14px; border-radius: 10px;
-      background: #202b46; color: #d5dcf1; line-height: 1.5; font-size: 14px;
-    }
-    .hint strong { color: white; }
-    @media (max-width: 560px) {
-      .toolbar { justify-content: center; }
-      .screen { aspect-ratio: 4 / 3; }
-    }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<title>Finger Paint Studio</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    padding: 25px 15px;
+    background: linear-gradient(135deg, #101426, #202b46);
+    color: white;
+    font-family: Arial, sans-serif;
+    text-align: center;
+}
+
+.app {
+    max-width: 1000px;
+    margin: auto;
+}
+
+.panel {
+    background: #151d32;
+    padding: 18px;
+    border-radius: 16px;
+}
+
+.screen {
+    background: #05070d;
+    border-radius: 12px;
+    overflow: hidden;
+    width: 100%;
+}
+
+#output {
+    display: block;
+    width: 100%;
+    min-height: 250px;
+    object-fit: contain;
+}
+
+#camera, #capture {
+    display: none;
+}
+
+.controls {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 12px;
+    margin-top: 18px;
+}
+
+button {
+    border: none;
+    border-radius: 9px;
+    padding: 10px 16px;
+    color: white;
+    background: #596be8;
+    cursor: pointer;
+    font-weight: bold;
+}
+
+button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.swatch {
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border-radius: 50%;
+    border: 2px solid white;
+}
+
+#clear {
+    background: #d34c68;
+}
+
+#start {
+    background: #16a879;
+}
+
+#status {
+    margin: 15px;
+    color: #ffd76a;
+}
+
+.hint {
+    margin-top: 15px;
+    padding: 12px;
+    background: #202b46;
+    border-radius: 10px;
+    line-height: 1.5;
+}
+
+</style>
 </head>
+
 <body>
-  <main class="app">
-    <header>
-      <h1>🎨 Finger Paint Studio</h1>
-      <p>Turn your index finger into a paintbrush!</p>
-    </header>
 
-    <section class="panel">
-      <div class="screen">
-        <img id="camera" src="{{ url_for('video_feed') }}" alt="Live webcam with finger painting">
-      </div>
+<div class="app">
 
-      <div class="toolbar">
-        <div class="colors" aria-label="Choose paint color">
-          <button class="swatch" style="background:#ff3b6b" data-color="#ff3b6b" title="Pink"></button>
-          <button class="swatch" style="background:#31d6a2" data-color="#31d6a2" title="Green"></button>
-          <button class="swatch" style="background:#438cff" data-color="#438cff" title="Blue"></button>
-          <button class="swatch" style="background:#ffd43b" data-color="#ffd43b" title="Yellow"></button>
-          <button class="swatch" style="background:#ffffff" data-color="#ffffff" title="White"></button>
-          <button class="swatch" style="background:#b46bff" data-color="#b46bff" title="Purple"></button>
+    <h1>🎨 Finger Paint Studio</h1>
+    <p>Turn your index finger into a paintbrush!</p>
+
+    <div class="panel">
+
+        <div id="status">Camera not started</div>
+
+        <button id="start">Start Camera</button>
+        <button id="stop" disabled>Stop Camera</button>
+
+        <div class="screen">
+            <video id="camera"
+                   autoplay
+                   playsinline
+                   muted></video>
+
+            <img id="output" alt="Finger painting display">
         </div>
 
-        <label for="brush">Brush size</label>
-        <input id="brush" type="range" min="2" max="30" value="8">
-        <button id="clear">Clear canvas</button>
-      </div>
+        <canvas id="capture"></canvas>
 
-      <div class="hint">
-        <strong>How to play:</strong> Allow webcam access. Hold up your <strong>index finger</strong>
-        and fold your middle finger to paint. Lower your index finger or raise your middle finger
-        to stop painting. Choose a color and brush size above.
-      </div>
-    </section>
-  </main>
+        <div class="controls">
 
-  <script>
-    async function postData(url, data) {
-      const response = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data)
-      });
-      if (!response.ok) throw new Error("Request failed");
-      return response.json();
+            <button class="swatch"
+                style="background:#ff3b6b"
+                data-color="#ff3b6b"></button>
+
+            <button class="swatch"
+                style="background:#31d6a2"
+                data-color="#31d6a2"></button>
+
+            <button class="swatch"
+                style="background:#438cff"
+                data-color="#438cff"></button>
+
+            <button class="swatch"
+                style="background:#ffd43b"
+                data-color="#ffd43b"></button>
+
+            <button class="swatch"
+                style="background:#ffffff"
+                data-color="#ffffff"></button>
+
+            <button class="swatch"
+                style="background:#b46bff"
+                data-color="#b46bff"></button>
+
+            <label>
+                Brush size:
+                <input id="brush"
+                       type="range"
+                       min="2"
+                       max="30"
+                       value="8">
+            </label>
+
+            <button id="clear">Clear Canvas</button>
+
+        </div>
+
+        <div class="hint">
+            Raise your index finger and fold your middle
+            finger to paint. Raise your middle finger
+            to stop drawing.
+        </div>
+
+    </div>
+
+</div>
+
+<script>
+
+const video = document.getElementById("camera");
+const output = document.getElementById("output");
+const canvas = document.getElementById("capture");
+const ctx = canvas.getContext("2d");
+
+const statusText = document.getElementById("status");
+const startButton = document.getElementById("start");
+const stopButton = document.getElementById("stop");
+
+let stream = null;
+let running = false;
+let processing = false;
+
+async function startCamera() {
+
+    try {
+
+        statusText.textContent = "Requesting camera permission...";
+
+        stream = await navigator.mediaDevices.getUserMedia({
+            video: {
+                width: 640,
+                height: 480,
+                facingMode: "user"
+            },
+            audio: false
+        });
+
+        video.srcObject = stream;
+
+        await new Promise(resolve => {
+            video.onloadedmetadata = resolve;
+        });
+
+        await video.play();
+
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+
+        running = true;
+
+        startButton.disabled = true;
+        stopButton.disabled = false;
+
+        statusText.textContent = "Camera connected! Show your hand.";
+
+        processFrames();
+
+    } catch (error) {
+
+        statusText.textContent = "Camera error: " + error.message;
+        console.error(error);
+
+    }
+}
+
+async function processFrames() {
+
+    while (running) {
+
+        if (!processing && video.readyState >= 2) {
+
+            processing = true;
+
+            try {
+
+                ctx.drawImage(
+                    video,
+                    0,
+                    0,
+                    canvas.width,
+                    canvas.height
+                );
+
+                const image = canvas.toDataURL(
+                    "image/jpeg",
+                    0.65
+                );
+
+                const response = await fetch("/process_frame", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        image: image
+                    })
+                });
+
+                if (!response.ok) {
+                    throw new Error("Server processing error");
+                }
+
+                const result = await response.json();
+
+                output.src = result.image;
+
+            } catch (error) {
+
+                statusText.textContent = error.message;
+                console.error(error);
+
+            } finally {
+
+                processing = false;
+
+            }
+
+        }
+
+        await new Promise(resolve => setTimeout(resolve, 100));
+
+    }
+}
+
+function stopCamera() {
+
+    running = false;
+
+    if (stream) {
+        stream.getTracks().forEach(track => track.stop());
+        stream = null;
     }
 
-    document.querySelectorAll(".swatch").forEach(button => {
-      button.addEventListener("click", () => {
-        postData("/set_color", { color: button.dataset.color }).catch(console.error);
-      });
+    video.srcObject = null;
+
+    startButton.disabled = false;
+    stopButton.disabled = true;
+
+    statusText.textContent = "Camera stopped";
+}
+
+async function postData(url, data) {
+
+    const response = await fetch(url, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify(data)
     });
 
-    document.getElementById("brush").addEventListener("input", event => {
-      postData("/set_brush", { size: Number(event.target.value) }).catch(console.error);
+    if (!response.ok) {
+        throw new Error("Request failed");
+    }
+
+    return response.json();
+}
+
+startButton.addEventListener("click", startCamera);
+stopButton.addEventListener("click", stopCamera);
+
+document.querySelectorAll(".swatch").forEach(button => {
+
+    button.addEventListener("click", () => {
+
+        postData("/set_color", {
+            color: button.dataset.color
+        }).catch(console.error);
+
     });
 
-    document.getElementById("clear").addEventListener("click", () => {
-      postData("/clear", {}).catch(console.error);
-    });
-  </script>
+});
+
+document.getElementById("brush").addEventListener(
+    "input",
+    event => {
+
+        postData("/set_brush", {
+            size: Number(event.target.value)
+        }).catch(console.error);
+
+    }
+);
+
+document.getElementById("clear").addEventListener(
+    "click",
+    () => {
+
+        postData("/clear", {}).catch(console.error);
+
+    }
+);
+
+window.addEventListener("pagehide", stopCamera);
+
+</script>
+
 </body>
 </html>
