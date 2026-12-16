@@ -67,8 +67,15 @@ header p { color: #c4cbe0; }
     inset: 0;
     width: 100%;
     height: 100%;
-    object-fit: fill;
+}
+
+#video {
     transform: scaleX(-1);
+}
+
+#paintCanvas, #overlayCanvas {
+    transform: scaleX(-1);
+    pointer-events: none;
 }
 
 #video { display: block; }
@@ -291,7 +298,7 @@ let lastVideoTime = -1;
 let frameCounter = 0;
 let fpsStart = performance.now();
 
-const SMOOTHING = 0.38;
+const SMOOTHING = 0.72;
 
 function setStatus(message) {
     statusText.textContent = message;
@@ -415,13 +422,28 @@ async function startCamera() {
     }
 }
 
-function isFingerUp(landmarks, tip, pip, mcp) {
 
-    return (
-        landmarks[tip].y < landmarks[pip].y &&
-        landmarks[pip].y < landmarks[mcp].y
-    );
+function distance2D(a, b) {
+    const dx = a.x - b.x;
+    const dy = a.y - b.y;
+
+    return Math.sqrt(dx * dx + dy * dy);
 }
+
+function isFingerExtended(landmarks, tip, pip, wrist) {
+    const tipDistance = distance2D(
+        landmarks[tip],
+        landmarks[wrist]
+    );
+
+    const jointDistance = distance2D(
+        landmarks[pip],
+        landmarks[wrist]
+    );
+
+    return tipDistance > jointDistance * 1.15;
+}
+
 
 function drawHandCursor(x, y, painting) {
 
@@ -478,11 +500,12 @@ function paint(x, y) {
     lastPoint = { x, y };
 }
 
+
 function processHand(result) {
 
-    const hands = result.landmarks;
+    const detectedHands = result.landmarks;
 
-    if (!hands || hands.length === 0) {
+    if (!detectedHands || detectedHands.length === 0) {
 
         lastPoint = null;
         smoothPoint = null;
@@ -497,21 +520,22 @@ function processHand(result) {
         return;
     }
 
-    const landmarks = hands[0];
+    const landmarks = detectedHands[0];
 
-    const indexUp = isFingerUp(
-        landmarks, 8, 6, 5
+    const indexUp = isFingerExtended(
+        landmarks, 8, 6, 0
     );
 
-    const middleUp = isFingerUp(
-        landmarks, 12, 10, 9
+    const middleUp = isFingerExtended(
+        landmarks, 12, 10, 0
     );
 
     const painting = indexUp && !middleUp;
 
-    // Mirror the x-coordinate to match the mirrored camera.
+    // All display layers are mirrored in CSS.
+    // Therefore use the original landmark X coordinate.
     const targetX =
-        (1 - landmarks[8].x) * paintCanvas.width;
+        landmarks[8].x * paintCanvas.width;
 
     const targetY =
         landmarks[8].y * paintCanvas.height;
@@ -525,11 +549,14 @@ function processHand(result) {
 
     } else {
 
+        // Responsive smoothing
+        const alpha = 0.72;
+
         smoothPoint.x +=
-            (targetX - smoothPoint.x) * SMOOTHING;
+            (targetX - smoothPoint.x) * alpha;
 
         smoothPoint.y +=
-            (targetY - smoothPoint.y) * SMOOTHING;
+            (targetY - smoothPoint.y) * alpha;
     }
 
     const x = smoothPoint.x;
@@ -540,12 +567,16 @@ function processHand(result) {
     if (painting) {
 
         paint(x, y);
-        setStatus("Painting! Keep moving your index finger.");
+
+        setStatus("🎨 Painting!");
 
     } else {
 
         lastPoint = null;
-        setStatus("Hand detected. Raise index finger to paint.");
+
+        setStatus(
+            "Hand detected - raise index finger to paint"
+        );
     }
 }
 
